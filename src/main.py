@@ -1,19 +1,33 @@
-from playwright.sync_api import sync_playwright
+import asyncio
+import os
+from playwright.async_api import async_playwright
+from dotenv import load_dotenv
+from Login.loginPage import LoginPage
+from Captcha.BypassCaptcha import tem_captcha
+from Captcha.BypassCaptcha import handleCaptcha
 
-with sync_playwright() as p:
-    # Abrir o navegador (headless=False mostra a janela)
-    browser = p.chromium.launch(headless=False)
-    page = browser.new_page()
+load_dotenv()
+LOGIN_URL = os.getenv("LOGIN_URL")
+USERNAME = os.getenv("VFS_USERNAME")
+PASSWORD = os.getenv("PASSWORD")
+async def main():
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=False)
+        try:
+            page = await browser.new_page()
+            login = LoginPage(page)
+            await login.open(LOGIN_URL)
+            
+            if await tem_captcha(page):          # 2. verificar captcha
+                handleCaptcha()
+            
+            await login.fazer_login(USERNAME, PASSWORD)
 
-    # Ir para uma página
-    page.goto("https://google.com")
+            await page.wait_for_timeout(3000)
+        except Exception as erro:
+            print("Ocorreu um erro inesperado:", erro)
+        finally:
+            await browser.close()
 
-    # Ler o título e o texto de um elemento
-    print("Título:", page.title())
-    print("Cabeçalho:", page.inner_text("h1"))
 
-    # Tirar uma captura de ecrã
-    page.screenshot(path="captura.png")
-
-    # Fechar o navegador
-    browser.close()
+asyncio.run(main())
