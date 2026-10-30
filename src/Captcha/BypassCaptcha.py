@@ -1,13 +1,19 @@
 from playwright.sync_api import sync_playwright
 from seleniumbase import SB
 
-async def tem_captcha(page) -> bool:
-    seletor = 'iframe[src*="captcha"], iframe[src*="turnstile"]'
-    return await page.locator(seletor).count() > 0
+
+async def tem_captcha(page):
+    seletores = (
+        "iframe[src*='recaptcha'], iframe[src*='hcaptcha'], "
+        "iframe[src*='turnstile'], iframe[src*='challenges.cloudflare.com'], "
+        ".g-recaptcha, .h-captcha, .cf-turnstile"
+    )
+    return await page.locator(seletores).count() > 0
+
 
 async def handleCaptcha():
     with SB(uc=True, test=True) as sb:
-        sb.sleep(13)
+        sb.sleep(3)
         if not sb.is_element_present("#login-submit"):
             sb.solve_captcha()
             sb.sleep(12)

@@ -18,7 +18,8 @@ async def main():
             login = LoginPage(page)
             await login.open(LOGIN_URL)
             
-            if await tem_captcha(page):          # 2. verificar captcha
+            if await tem_captcha(page):   
+                print("Matias Goncalves Adelina")       # 2. verificar captcha
                 handleCaptcha()
             
             await login.fazer_login(USERNAME, PASSWORD)
