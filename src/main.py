@@ -1,3 +1,4 @@
+#main.py
 import asyncio
 import os
 from playwright.async_api import async_playwright
@@ -10,6 +11,9 @@ load_dotenv()
 LOGIN_URL = os.getenv("LOGIN_URL")
 USERNAME = os.getenv("VFS_USERNAME")
 PASSWORD = os.getenv("PASSWORD")
+
+print("URL:",LOGIN_URL)
+#print("Página atual:", page.url)
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=False)
@@ -20,7 +24,7 @@ async def main():
             
             if await tem_captcha(page):   
                 print("Matias Goncalves Adelina")       # 2. verificar captcha
-                handleCaptcha()
+                await handleCaptcha()
             
             await login.fazer_login(USERNAME, PASSWORD)
 

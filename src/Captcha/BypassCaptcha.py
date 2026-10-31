@@ -1,18 +1,28 @@
-from playwright.sync_api import sync_playwright
+#codigo do captcha
+import asyncio
 from seleniumbase import SB
 
-
-async def tem_captcha(page):
+async def tem_captcha(page, espera=5000):
     seletores = (
         "iframe[src*='recaptcha'], iframe[src*='hcaptcha'], "
         "iframe[src*='turnstile'], iframe[src*='challenges.cloudflare.com'], "
-        ".g-recaptcha, .h-captcha, .cf-turnstile"
+        ".g-recaptcha, .h-captcha, .cf-turnstile, "
+        "#challenge-form, #challenge-running, input[name='cf-turnstile-response']"
     )
-    return await page.locator(seletores).count() > 0
+    try:
+        await page.locator(seletores).first.wait_for(state="attached", timeout=espera)
+        return True
+    except Exception:
+        pass
 
+    titulo = (await page.title()).lower()
+    texto = (await page.content()).lower()
+    pistas = ["just a moment", "um momento", "verifying you are human",
+              "verificando se você é humano", "captcha"]
+    return any(p in titulo or p in texto for p in pistas)
 
 async def handleCaptcha():
-    with SB(uc=True, test=True) as sb:
+    with SB(uc=True, test=True, chromium_arg="--remote-debugging-port=9222") as sb:
         sb.sleep(3)
         if not sb.is_element_present("#login-submit"):
             sb.solve_captcha()
