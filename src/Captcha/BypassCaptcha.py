@@ -21,13 +21,19 @@ async def tem_captcha(page, espera=5000):
               "verificando se você é humano", "captcha"]
     return any(p in titulo or p in texto for p in pistas)
 
-async def handleCaptcha():
-    with SB(uc=True, test=True, chromium_arg="--remote-debugging-port=9222") as sb:
-        sb.sleep(3)
-        if not sb.is_element_present("#login-submit"):
-            sb.solve_captcha()
-            sb.sleep(12)
-            sb.wait_for_element("#login-submit", timeout=3)
-            sb.sleep(12)
-        sb.sleep(11)
-   
+""""
+def handleCaptcha(sb):
+    sb.sleep(13)
+    if not sb.is_element_present("#login-submit"):
+        print("Obersevacao do codigo ")
+        sb.activate_cdp_mode(sb.get_current_url())
+        sb.solve_captcha()
+        sb.sleep(12)
+        sb.wait_for_element("#login-submit", timeout=3)
+        sb.sleep(12)
+    sb.sleep(11)
+"""
+def handleCaptcha(sb):
+    sb.sleep(13)
+    sb.cdp.solve_captcha()
+    sb.sleep(12)
