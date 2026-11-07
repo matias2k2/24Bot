@@ -1,58 +1,29 @@
 import asyncio
-import json
+import logging
 import os
-import random
+
+from dotenv import load_dotenv
 from playwright.async_api import async_playwright
 from seleniumbase import SB
-from dotenv import load_dotenv
+
+from Agent.agente import Agente, Resultado
 from Login.loginPage import LoginPage
 from Captcha.BypassCaptcha import tem_captcha, handleCaptcha
 
 load_dotenv()
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+log = logging.getLogger("main")
+
 LOGIN_URL = os.getenv("LOGIN_URL")
 USERNAME = os.getenv("VFS_USERNAME")
 PASSWORD = os.getenv("PASSWORD")
 CDP_URL = os.getenv("CDP_URL", "http://localhost:9222")
-MAX_TENTATIVAS = 3
-
-
-class Agente:
-    """Aprende quanto tempo esperar depois do login (epsilon-greedy)."""
-    ESPERAS = [2, 4, 6, 8]
-
-    def __init__(self, ficheiro="agent_memoria.json", epsilon=0.2):
-        self.ficheiro = ficheiro
-        self.epsilon = epsilon
-        self.mem = {str(e): {"ok": 0, "total": 0} for e in self.ESPERAS}
-        if os.path.exists(ficheiro):
-            with open(ficheiro, encoding="utf-8") as f:
-                self.mem.update(json.load(f))
-
-    def escolher_espera(self):
-        if random.random() < self.epsilon:
-            return random.choice(self.ESPERAS)
-
-        def taxa(e):
-            m = self.mem[str(e)]
-            return m["ok"] / m["total"] if m["total"] else 0.5
-
-        return max(self.ESPERAS, key=taxa)
-
-    def aprender(self, espera, sucesso):
-        m = self.mem[str(espera)]
-        m["total"] += 1
-        m["ok"] += int(sucesso)
-        with open(self.ficheiro, "w", encoding="utf-8") as f:
-            json.dump(self.mem, f, indent=2)
-
-
-def login_ok(page):
-    return "login" not in page.url.lower()
+MAX_TENTATIVAS = 5
 
 
 async def main(sb):
     if not all([LOGIN_URL, USERNAME, PASSWORD]):
-        print("Faltam variáveis no .env (LOGIN_URL, VFS_USERNAME, PASSWORD).")
+        log.error("Faltam variáveis no .env.")
         return
 
     agente = Agente()
@@ -62,29 +33,27 @@ async def main(sb):
         login = LoginPage(page)
 
         try:
-            for tentativa in range(1, MAX_TENTATIVAS + 1):
-                print(f"Tentativa {tentativa}")
-
+            for n in range(1, MAX_TENTATIVAS + 1):
                 if await tem_captcha(page):
-                    print("Captcha detectado.")
                     await asyncio.to_thread(handleCaptcha, sb)
 
                 await login.fazer_login(USERNAME, PASSWORD)
 
-                espera = agente.escolher_espera()
-                await asyncio.sleep(espera)
-                ok = login_ok(page)
-                agente.aprender(espera, ok)
-                print(f"espera={espera}s | url={page.url} | sucesso={ok}")
+                limite = agente.escolher_limite()
+                res, dur = await agente.avaliar(page, limite)
+                agente.aprender(limite, res, dur)
+                log.info("tentativa=%d limite=%ss %.1fs %s", n, limite, dur, res.value)
 
-                if ok:
+                if res is Resultado.OK:
                     await page.screenshot(path="login_ok.png")
-                    break
-            else:
-                print("Sem sucesso após todas as tentativas.")
-                await page.screenshot(path="falhou.png")
-        except Exception as erro:
-            print("Ocorreu um erro inesperado:", erro)
+                if agente.deve_parar(res):
+                    return
+
+                await asyncio.sleep(agente.pausa(n, res))
+
+            await page.screenshot(path="falhou.png")
+        except Exception:
+            log.exception("Erro inesperado")
             await page.screenshot(path="erro.png")
 
 
