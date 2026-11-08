@@ -37,6 +37,9 @@ async def main(sb):
                 if await tem_captcha(page):
                     await asyncio.to_thread(handleCaptcha, sb)
 
+                #encontra esse botao 
+                if await login.aceitar_cookies():
+                    log.info("Cookies aceites.")
                 await login.fazer_login(USERNAME, PASSWORD)
 
                 limite = agente.escolher_limite()

@@ -1,0 +1,46 @@
+main.py:64:SB
+--------------------------------------------------------------------
+Last Page: [WARNING! Browser Not Open!]
+ Duration: 183.61s
+  Browser: Chrome 156.0.8078.80
+   Driver: chromedriver 156.0.8078.80
+Timestamp: 1794095378  (Unix Timestamp)
+     Date: Sunday, 8 November 2026
+     Time: 12:49:38 AM  (Hora padrão África Centro Oeste, UTC+01:00)
+--------------------------------------------------------------------
+Traceback:
+  Traceback (most recent call last):
+  File "c:\Users\tinar\Documents\GitHub\24Bot\src\main.py", line 67, in <module>
+    asyncio.run(main(sb))
+    ~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\asyncio\runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\asyncio\runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\asyncio\base_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "c:\Users\tinar\Documents\GitHub\24Bot\src\main.py", line 60, in main
+    await page.screenshot(path="erro.png")
+  File "C:\Users\tinar\Documents\GitHub\24Bot\venv\Lib\site-packages\playwright\async_api\_generated.py", line 20146, in screenshot
+    await self._impl_obj.screenshot(
+    ...<13 lines>...
+    )
+  File "C:\Users\tinar\Documents\GitHub\24Bot\venv\Lib\site-packages\playwright\_impl\_page.py", line 832, in screenshot
+    encoded_binary = await self._channel.send(
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+        "screenshot", self._timeout_settings.timeout, params
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\tinar\Documents\GitHub\24Bot\venv\Lib\site-packages\playwright\_impl\_connection.py", line 78, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\tinar\Documents\GitHub\24Bot\venv\Lib\site-packages\playwright\_impl\_connection.py", line 636, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TargetClosedError: Page.screenshot: Target page, context or browser has been closed

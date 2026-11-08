@@ -16,7 +16,7 @@ class Resultado(Enum):
 class Agente:
     """Decide quanto esperar, avalia o resultado e aprende com ele."""
 
-    LIMITES = [3, 5, 8, 12]
+    LIMITES = [2.5, 3.6, 6.4, 9.8]
     TEXTOS_CREDENCIAIS = ("invalid", "incorrect", "inválid", "incorret")
     TEXTOS_BLOQUEIO = ("too many", "blocked", "429", "access denied")
 

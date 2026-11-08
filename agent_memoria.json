@@ -1,0 +1,22 @@
+{
+  "2.5": {
+    "ok": 0,
+    "falha": 1,
+    "tempo_total": 2.689191600002232
+  },
+  "3.6": {
+    "ok": 0,
+    "falha": 0,
+    "tempo_total": 0.0
+  },
+  "6.4": {
+    "ok": 0,
+    "falha": 0,
+    "tempo_total": 0.0
+  },
+  "9.8": {
+    "ok": 0,
+    "falha": 0,
+    "tempo_total": 0.0
+  }
+}
