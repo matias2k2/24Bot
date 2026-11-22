@@ -39,22 +39,22 @@ async def main(sb):
         login = LoginPage(page)
         otp_page = OtpPage(page)
 
+        # cookies: handler registado uma vez, clica sempre que o banner aparecer
+        await login.ativar_cookies_automatico()
+
         try:
-            # feitos uma só vez
-            await asyncio.to_thread(otp_email.conectar)
-            if await login.aceitar_cookies():
-                log.info("Cookies aceites.")
+            await asyncio.to_thread(otp_email.conectar)  # ligação IMAP, uma vez
 
             for n in range(1, MAX_TENTATIVAS + 1):
+                # 1. captcha
                 if await tem_captcha(page):
                     await asyncio.to_thread(handleCaptcha, sb)
 
-                # guarda o último e-mail ANTES do login
+                # 2. login (guarda o último e-mail antes, para ler só o OTP novo)
                 uid = await asyncio.to_thread(otp_email.ultimo_uid)
-
                 await login.fazer_login(USERNAME, PASSWORD)
 
-                # espera o OTP e preenche
+                # 3. OTP: lê do e-mail e preenche
                 codigo = await asyncio.to_thread(otp_email.esperar_otp, uid)
                 if codigo:
                     log.info("OTP recebido.")
@@ -62,7 +62,7 @@ async def main(sb):
                 else:
                     log.warning("OTP não chegou a tempo.")
 
-                # avalia o resultado final
+                # 4. avaliar
                 limite = agente.escolher_limite()
                 res, dur = await agente.avaliar(page, limite)
                 agente.aprender(limite, res, dur)

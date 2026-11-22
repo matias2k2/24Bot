@@ -16,11 +16,11 @@ class Resultado(Enum):
 class Agente:
     """Decide quanto esperar, avalia o resultado e aprende com ele."""
 
-    LIMITES = [2.5, 3.6, 6.4, 9.8]
-    TEXTOS_CREDENCIAIS = ("invalid", "incorrect", "inválid", "incorret")
-    TEXTOS_BLOQUEIO = ("too many", "blocked", "429", "access denied")
+    LIMITES = [1.5, 2.6, 4.4, 6.8]
+    TEXTOS_CREDENCIAIS = ("invalid credentials", "incorrect password", "inválid", "incorret")
+    TEXTOS_BLOQUEIO = ("too many requests", "access denied", "temporarily blocked")
 
-    def __init__(self, ficheiro="agent_memoria.json", intervalo=0.5):
+    def __init__(self, ficheiro="agent_memoria.json", intervalo=0.1):
         self.ficheiro = ficheiro
         self.intervalo = intervalo
         self.mem = {str(l): {"ok": 0, "falha": 0, "tempo_total": 0.0} for l in self.LIMITES}
@@ -48,7 +48,7 @@ class Agente:
     def escolher_limite(self):
         def amostra(l):
             m = self.mem[str(l)]
-            return random.betavariate(m["ok"] + 1, m["falha"] + 1) - 0.01 * l
+            return random.betavariate(m["ok"] + 1, m["falha"] + 1) - 0.05 * l  # favorece limites curtos
         return max(self.LIMITES, key=amostra)
 
     def aprender(self, limite, resultado, duracao):
@@ -60,22 +60,28 @@ class Agente:
     # --- avaliação ---
     async def avaliar(self, page, limite):
         inicio = time.monotonic()
+        i = 0
         while (dur := time.monotonic() - inicio) < limite:
-            if "login" not in page.url.lower():
+            if "login" not in page.url.lower():  # barato: sem ida ao browser
                 return Resultado.OK, dur
-            texto = (await page.inner_text("body")).lower()
-            if any(t in texto for t in self.TEXTOS_CREDENCIAIS):
-                return Resultado.CREDENCIAIS, dur
-            if any(t in texto for t in self.TEXTOS_BLOQUEIO):
-                return Resultado.BLOQUEIO, dur
+            if i % 5 == 0:  # texto só a cada ~0,5 s
+                try:
+                    texto = (await page.inner_text("body")).lower()
+                except Exception:
+                    texto = ""  # página a mudar: ignora este ciclo
+                if any(t in texto for t in self.TEXTOS_CREDENCIAIS):
+                    return Resultado.CREDENCIAIS, dur
+                if any(t in texto for t in self.TEXTOS_BLOQUEIO):
+                    return Resultado.BLOQUEIO, dur
+            i += 1
             await asyncio.sleep(self.intervalo)
         return Resultado.TIMEOUT, time.monotonic() - inicio
 
     # --- pausa entre tentativas ---
     @staticmethod
-    def pausa(tentativa, resultado, base=3, teto=60):
-        p = min(teto, base * 2 ** (tentativa - 1)) * random.uniform(0.7, 1.3)
-        return p * 3 if resultado is Resultado.BLOQUEIO else p
+    def pausa(tentativa, resultado, base=1, teto=15):
+        p = min(teto, base * 2 ** (tentativa - 1)) * random.uniform(0.8, 1.2)
+        return p * 2 if resultado is Resultado.BLOQUEIO else p
 
     @staticmethod
     def deve_parar(resultado):

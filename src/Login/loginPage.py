@@ -1,4 +1,7 @@
+import logging
 from playwright.async_api import Page, Locator
+
+log = logging.getLogger("login")
 
 
 class LoginPage:
@@ -9,13 +12,13 @@ class LoginPage:
         self.submit: Locator = page.get_by_role("button", name="Sign In")
         self.cookies: Locator = page.locator("#onetrust-accept-btn-handler")
 
-    async def aceitar_cookies(self, timeout=1500) -> bool:
-        """Clica em 'Accept All Cookies' se o botão existir."""
-        try:
-            await self.cookies.click(timeout=timeout)
-            return True
-        except Exception:
-            return False
+    async def ativar_cookies_automatico(self):
+        """Regista o handler: clica sempre que o banner aparecer."""
+        async def _clicar(locator):
+            await locator.click()
+            log.info("Cookies aceites.")
+
+        await self.page.add_locator_handler(self.cookies, _clicar)
 
     async def fazer_login(self, email: str, password: str):
         await self.email.wait_for(state="visible", timeout=60000)
