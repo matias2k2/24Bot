@@ -5,8 +5,10 @@ import time
 
 
 class OtpEmail:
-    """Lê o OTP da caixa de entrada via IMAP (ligação única e reutilizada)."""
-    PADRAO = re.compile(r"\b(\d{6})\b")  # ajusta se o código tiver outro tamanho
+    """Lê o OTP da caixa de entrada via IMAP."""
+
+    # Apanha os 6 dígitos que vêm depois da palavra OTP
+    PADRAO = re.compile(r"OTP[^\d]{0,80}(\d{6})", re.I | re.S)
 
     def __init__(self, utilizador, app_password, remetente=None, host="imap.gmail.com"):
         self.utilizador = utilizador
@@ -25,7 +27,7 @@ class OtpEmail:
             self.conectar()
 
     def ultimo_uid(self) -> int:
-        """Chama ANTES do login, para ignorar e-mails antigos."""
+        """Chamar ANTES de pedir o OTP, para ignorar e-mails antigos."""
         self._garantir_ligacao()
         try:
             self.m.noop()
@@ -35,7 +37,7 @@ class OtpEmail:
             _, d = self.m.status("INBOX", "(UIDNEXT)")
         return int(re.search(rb"UIDNEXT (\d+)", d[0]).group(1)) - 1
 
-    def esperar_otp(self, apos_uid, timeout=90, intervalo=1):
+    def esperar_otp(self, apos_uid, timeout=90, intervalo=2):
         self._garantir_ligacao()
         fim = time.monotonic() + timeout
         while time.monotonic() < fim:
@@ -53,7 +55,7 @@ class OtpEmail:
                     if achado:
                         return achado.group(1)
             except (imaplib.IMAP4.abort, OSError):
-                self.conectar()  # religa se a ligação cair
+                self.conectar()
             time.sleep(intervalo)
         return None
 

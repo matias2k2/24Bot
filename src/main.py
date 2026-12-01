@@ -11,6 +11,7 @@ from Login.loginPage import LoginPage
 from Captcha.BypassCaptcha import tem_captcha, handleCaptcha
 from Otp.otpEmail import OtpEmail
 from Otp.otpPage import OtpPage
+from Agent.agenteOtp import AgenteOtp, ResultadoOtp
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -22,7 +23,17 @@ PASSWORD = os.getenv("PASSWORD")
 CDP_URL = os.getenv("CDP_URL", "http://localhost:9222")
 EMAIL_USER = os.getenv("EMAIL_USER")
 EMAIL_APP_PASSWORD = os.getenv("EMAIL_APP_PASSWORD")
+REMETENTE = "vfshelpline.com"
 MAX_TENTATIVAS = 5
+
+
+async def obter_page(browser):
+    """Escolhe o separador do VFS (não assume que é o primeiro)."""
+    for ctx in browser.contexts:
+        for pg in ctx.pages:
+            if "vfsglobal" in pg.url:
+                return pg
+    return browser.contexts[0].pages[0]
 
 
 async def main(sb):
@@ -31,36 +42,42 @@ async def main(sb):
         return
 
     agente = Agente()
-    otp_email = OtpEmail(EMAIL_USER, EMAIL_APP_PASSWORD, remetente="vfsglobal")
+    otp_email = OtpEmail(EMAIL_USER, EMAIL_APP_PASSWORD, remetente=REMETENTE)
 
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(CDP_URL)
-        page = browser.contexts[0].pages[0]
+        page = await obter_page(browser)
         login = LoginPage(page)
         otp_page = OtpPage(page)
 
-        # cookies: handler registado uma vez, clica sempre que o banner aparecer
+        async def resolver_captcha():
+            if await tem_captcha(page):
+                await asyncio.to_thread(handleCaptcha, sb)
+
+        agente_otp = AgenteOtp(otp_email, otp_page, page,
+                               captcha_cb=resolver_captcha)
+
         await login.ativar_cookies_automatico()
 
         try:
-            await asyncio.to_thread(otp_email.conectar)  # ligação IMAP, uma vez
+            await asyncio.to_thread(otp_email.conectar)
 
             for n in range(1, MAX_TENTATIVAS + 1):
                 # 1. captcha
                 if await tem_captcha(page):
                     await asyncio.to_thread(handleCaptcha, sb)
 
-                # 2. login (guarda o último e-mail antes, para ler só o OTP novo)
-                uid = await asyncio.to_thread(otp_email.ultimo_uid)
+                # 2. marco do último e-mail ANTES do login + login
+                uid = await agente_otp.preparar()
                 await login.fazer_login(USERNAME, PASSWORD)
 
-                # 3. OTP: lê do e-mail e preenche
-                codigo = await asyncio.to_thread(otp_email.esperar_otp, uid)
-                if codigo:
-                    log.info("OTP recebido.")
-                    await otp_page.preencher(codigo)
-                else:
-                    log.warning("OTP não chegou a tempo.")
+                # 3. OTP: o agente trata de tudo
+                res_otp = await agente_otp.resolver(uid)
+                log.info("OTP: %s", res_otp.value)
+                if res_otp in (ResultadoOtp.SEM_EMAIL, ResultadoOtp.REJEITADO,
+                               ResultadoOtp.CAPTCHA):
+                    await asyncio.sleep(5 * n)
+                    continue
 
                 # 4. avaliar
                 limite = agente.escolher_limite()
