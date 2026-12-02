@@ -8,6 +8,7 @@ from seleniumbase import SB
 
 from Agent.agente import Agente, Resultado
 from Login.loginPage import LoginPage
+from Login.bookingPage import *
 from Captcha.BypassCaptcha import tem_captcha, handleCaptcha
 from Otp.otpEmail import OtpEmail
 from Otp.otpPage import OtpPage
@@ -49,6 +50,7 @@ async def main(sb):
         page = await obter_page(browser)
         login = LoginPage(page)
         otp_page = OtpPage(page)
+        booking = BookingPage(page)
 
         async def resolver_captcha():
             if await tem_captcha(page):
@@ -84,17 +86,20 @@ async def main(sb):
                 res, dur = await agente.avaliar(page, limite)
                 agente.aprender(limite, res, dur)
                 log.info("tentativa=%d limite=%ss %.1fs %s", n, limite, dur, res.value)
-
+                
                 if res is Resultado.OK:
                     await page.screenshot(path="login_ok.png")
+                    await booking.clicar_se_existir()
                 if agente.deve_parar(res):
+                    log.info("PARADO pelo agente. Resultado final: %s", res.value)
                     return
 
                 await asyncio.sleep(agente.pausa(n, res))
 
+            log.warning("PARADO: acabaram as %d tentativas.", MAX_TENTATIVAS)
             await page.screenshot(path="falhou.png")
         except Exception:
-            log.exception("Erro inesperado")
+            log.exception("PARADO por erro inesperado")
             await page.screenshot(path="erro.png")
         finally:
             otp_email.fechar()
@@ -105,3 +110,5 @@ if __name__ == "__main__":
         sb.activate_cdp_mode(LOGIN_URL)
         sb.sleep(3)
         asyncio.run(main(sb))
+        # mantém o Chrome aberto para veres o resultado
+        input("\nTerminado. Carrega ENTER para fechar o Chrome...")
