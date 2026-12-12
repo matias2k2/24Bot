@@ -29,15 +29,27 @@ class AgenteOtp:
         self.captcha_cb = captcha_cb      # async callable, opcional
         self.atrasos = []                 # tempos reais de chegada do e-mail
 
+    # NOVO: chama o teu tem_captcha/handleCaptcha sem nunca rebentar
+    async def _captcha(self):
+        if not self.captcha_cb:
+            return
+        try:
+            await self.captcha_cb()
+        except Exception:
+            log.exception("Erro ao tratar captcha.")
+
     # ---------- chamar ANTES do login ----------
     async def preparar(self) -> int:
         return await asyncio.to_thread(self.email.ultimo_uid)
 
     # ---------- chamar DEPOIS do login ----------
     async def resolver(self, uid: int) -> ResultadoOtp:
-        if not await self.otp_page.visivel(timeout=15000):
-            log.warning("Página do OTP não apareceu.")
-            return ResultadoOtp.NAO_APARECEU
+        await self._captcha()                                  # NOVO
+        if not await self.otp_page.visivel(timeout=13000):
+            await self._captcha()                              # NOVO
+            if not await self.otp_page.visivel(timeout=13000): # NOVO
+                log.warning("Página do OTP não apareceu.")
+                return ResultadoOtp.NAO_APARECEU
 
         ultimo = ResultadoOtp.SEM_EMAIL
         for t in range(1, self.max_tentativas + 1):
@@ -56,6 +68,8 @@ class AgenteOtp:
             self.atrasos.append(time.monotonic() - inicio)
             log.info("Tentativa %d: OTP recebido, a preencher.", t)
 
+            await self._captcha()                              # NOVO
+
             # 2. agir: preencher e submeter
             if not await self.otp_page.preencher(codigo):
                 # botão desativado: normalmente o Turnstile
@@ -72,6 +86,17 @@ class AgenteOtp:
             if await self._sucesso():
                 log.info("OTP aceite.")
                 return ResultadoOtp.OK
+
+            # NOVO: antes de dar como rejeitado, vê se foi um captcha a bloquear
+            await self._captcha()
+            try:
+                if await self.otp_page.botao.is_enabled():
+                    await self.otp_page.botao.click()
+                    if await self._sucesso():
+                        log.info("OTP aceite (depois do captcha).")
+                        return ResultadoOtp.OK
+            except Exception:
+                pass
 
             log.warning("Tentativa %d: OTP rejeitado/expirado.", t)
             ultimo = ResultadoOtp.REJEITADO

@@ -52,9 +52,14 @@ async def main(sb):
         otp_page = OtpPage(page)
         booking = BookingPage(page)
 
-        async def resolver_captcha():
-            if await tem_captcha(page):
-                await asyncio.to_thread(handleCaptcha, sb)
+        async def resolver_captcha()-> bool:
+            try:
+                if await tem_captcha(page):
+                    await asyncio.to_thread(handleCaptcha, sb)
+                    return True
+            except Exception:
+                log.exception("Erro no tem_captcha/handleCaptcha")
+            return False
 
         agente_otp = AgenteOtp(otp_email, otp_page, page,
                                captcha_cb=resolver_captcha)
@@ -87,9 +92,14 @@ async def main(sb):
                 agente.aprender(limite, res, dur)
                 log.info("tentativa=%d limite=%ss %.1fs %s", n, limite, dur, res.value)
                 
-                if res is Resultado.OK:
-                    await page.screenshot(path="login_ok.png")
-                    await booking.clicar_se_existir()
+                
+
+                #5 verfica se dar para continuar 
+                categoria = await booking.escolher_categoria_automatico()
+                if categoria:
+                    await booking.clicar_se_continuar()
+
+                    
                 if agente.deve_parar(res):
                     log.info("PARADO pelo agente. Resultado final: %s", res.value)
                     return
